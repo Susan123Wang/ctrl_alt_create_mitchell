@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seattle Center Redesign Studio</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #111827; color: #e5e7eb;
+      display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+    }
+
+    #toolbar {
+      background: #1f2937; border-bottom: 1px solid #374151;
+      padding: 0 16px; height: 48px; display: flex; align-items: center;
+      gap: 10px; flex-shrink: 0; z-index: 20;
+    }
+    #toolbar h1 { font-size: 15px; font-weight: 700; color: #34d399; margin-right: 12px; white-space: nowrap; }
+    .sep { width: 1px; height: 24px; background: #374151; margin: 0 4px; }
+    .btn {
+      padding: 5px 13px; border: 1px solid #374151; background: #374151;
+      color: #d1d5db; border-radius: 5px; cursor: pointer; font-size: 12px;
+      font-weight: 500; transition: background 0.15s, border-color 0.15s, color 0.15s; white-space: nowrap;
+    }
+    .btn:hover { background: #34d399; border-color: #34d399; color: #111827; }
+
+    #main { display: flex; flex: 1; overflow: hidden; }
+    #canvas-container { flex: 1; position: relative; overflow: hidden; background: #0f172a; }
+    canvas { display: block; }
+
+    #sidebar {
+      width: 262px; background: #1f2937; border-left: 1px solid #374151;
+      display: flex; flex-direction: column; overflow-y: auto; flex-shrink: 0;
+    }
+    .s-section { border-bottom: 1px solid #374151; padding: 11px 14px; }
+    .s-section h3 {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: #34d399; margin-bottom: 8px;
+    }
+    .s-hint { font-size: 10px; color: #6b7280; margin-bottom: 8px; line-height: 1.4; }
+
+    .stat-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #9ca3af; margin-bottom: 5px; }
+    .stat-val { color: #f9fafb; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    .slider-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #9ca3af; margin-bottom: 9px; }
+    .slider-row input[type=range] { width: 105px; accent-color: #34d399; cursor: pointer; }
+    .slider-val { font-size: 11px; color: #d1d5db; min-width: 32px; text-align: right; }
+
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #9ca3af; margin-bottom: 7px; cursor: pointer; }
+    .check-row input[type=checkbox] { accent-color: #34d399; cursor: pointer; }
+
+    .bld-item {
+      display: flex; align-items: center; gap: 8px; padding: 5px 6px;
+      border-radius: 5px; cursor: pointer; font-size: 11.5px; color: #d1d5db; transition: background 0.1s;
+    }
+    .bld-item:hover { background: #374151; }
+    .bld-item.selected { background: #065f46; color: #a7f3d0; }
+    .bld-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.2); }
+
+    /* Plant inventory */
+    .inv-category { font-size: 10px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: 0.06em; margin: 8px 0 3px; }
+    .inv-item {
+      display: flex; align-items: center; gap: 7px; font-size: 12px; color: #d1d5db;
+      margin-bottom: 3px; padding: 4px 5px; border-radius: 4px;
+      cursor: pointer; transition: background 0.12s;
+      border: 1px solid transparent;
+    }
+    .inv-item:hover { background: rgba(52,211,153,0.08); }
+    .inv-item.active {
+      background: rgba(251,191,36,0.15);
+      border-color: rgba(251,191,36,0.4);
+    }
+    .inv-item.active .inv-name { color: #fbbf24; }
+    .inv-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .inv-name { flex: 1; color: #9ca3af; }
+    .inv-count { font-weight: 700; color: #f9fafb; font-variant-numeric: tabular-nums; min-width: 26px; text-align: right; }
+    .inv-total {
+      display: flex; justify-content: space-between; font-size: 12px;
+      font-weight: 700; color: #34d399; margin-top: 8px; padding-top: 7px;
+      border-top: 1px solid #374151;
+    }
+
+    #tooltip {
+      position: absolute; background: rgba(17,24,39,0.95); border: 1px solid #374151;
+      border-radius: 6px; padding: 6px 10px; font-size: 12px; color: #f9fafb;
+      pointer-events: none; display: none; z-index: 30; max-width: 190px; line-height: 1.5;
+    }
+    .tt-name { font-weight: 700; color: #34d399; }
+    .tt-desc { color: #9ca3af; font-size: 11px; margin-top: 2px; }
+    .tt-size { color: #6b7280; font-size: 10px; margin-top: 3px; font-style: italic; }
+
+    #hint {
+      position: absolute; bottom: 12px; left: 12px; background: rgba(31,41,55,0.85);
+      border: 1px solid #374151; border-radius: 6px; padding: 8px 12px;
+      font-size: 11px; color: #6b7280; line-height: 1.7; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+<div id="toolbar">
+  <h1>Seattle Center Redesign Studio</h1>
+  <div class="sep"></div>
+  <button class="btn" id="btn-reset">Reset Layout</button>
+  <button class="btn" id="btn-regen">New Planting Scheme</button>
+  <button class="btn" id="btn-resetview">Reset View</button>
+  <div class="sep"></div>
+  <button class="btn" id="btn-export">Export PNG</button>
+</div>
+
+<div id="main">
+  <div id="canvas-container">
+    <canvas id="canvas"></canvas>
+    <div id="tooltip">
+      <div class="tt-name" id="tt-name"></div>
+      <div class="tt-desc" id="tt-desc"></div>
+      <div class="tt-size" id="tt-size"></div>
+    </div>
+    <div id="hint">
+      Drag to move · Handles to resize · Right-click to reset<br>
+      Scroll to zoom · Middle-mouse drag to pan · Click species to highlight
+    </div>
+  </div>
+
+  <div id="sidebar">
+    <div class="s-section">
+      <h3>Statistics</h3>
+      <div class="stat-row"><span>Green / Open Space</span><span class="stat-val" id="stat-green">—</span></div>
+      <div class="stat-row"><span>Built Area</span><span class="stat-val" id="stat-built">—</span></div>
+      <div class="stat-row"><span>Sidewalk Coverage</span><span class="stat-val" id="stat-paths">—</span></div>
+      <div class="stat-row"><span>Total Plants</span><span class="stat-val" id="stat-trees">—</span></div>
+    </div>
+
+    <div class="s-section">
+      <h3>Landscape Settings</h3>
+      <div class="slider-row">
+        <span>Density</span>
+        <input type="range" id="sl-density" min="0.04" max="2.0" step="0.04" value="0.5">
+        <span class="slider-val" id="sv-density">0.5</span>
+      </div>
+      <div class="slider-row">
+        <span>Tree Scale</span>
+        <input type="range" id="sl-treesize" min="0.7" max="1.4" step="0.05" value="1.0">
+        <span class="slider-val" id="sv-treesize">1.0×</span>
+      </div>
+      <div class="slider-row">
+        <span>Allée Spacing</span>
+        <input type="range" id="sl-spacing" min="25" max="90" step="5" value="50">
+        <span class="slider-val" id="sv-spacing">50 ft</span>
+      </div>
+    </div>
+
+    <div class="s-section">
+      <h3>Sidewalks</h3>
+      <div class="slider-row">
+        <span>Width</span>
+        <input type="range" id="sl-pathw" min="8" max="32" step="2" value="16">
+        <span class="slider-val" id="sv-pathw">16 ft</span>
+      </div>
+      <div class="slider-row">
+        <span>Extra Links</span>
+        <input type="range" id="sl-loops" min="0" max="10" step="1" value="3">
+        <span class="slider-val" id="sv-loops">3</span>
+      </div>
+      <div class="check-row">
+        <input type="checkbox" id="chk-plazas" checked><label for="chk-plazas">Building Plazas</label>
+      </div>
+      <div class="check-row">
+        <input type="checkbox" id="chk-perimeter" checked><label for="chk-perimeter">Perimeter Promenade</label>
+      </div>
+    </div>
+
+    <div class="s-section">
+      <h3>Display</h3>
+      <div class="check-row"><input type="checkbox" id="chk-grid"><label for="chk-grid">Show Grid</label></div>
+      <div class="check-row"><input type="checkbox" id="chk-labels" checked><label for="chk-labels">Building Labels</label></div>
+      <div class="check-row"><input type="checkbox" id="chk-shadows" checked><label for="chk-shadows">Shadows</label></div>
+    </div>
+
+    <div class="s-section">
+      <h3>Buildings</h3>
+      <div id="building-list"></div>
+    </div>
+
+    <div class="s-section" style="flex:1; padding-bottom:20px;">
+      <h3>Plant Inventory</h3>
+      <p class="s-hint">Click a species to highlight it on the map. Click again to clear.</p>
+      <div id="plant-inventory"><span style="font-size:11px;color:#6b7280;">Generating…</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// PLANT TYPE DEFINITIONS  (Seattle-native palette)
+// ═══════════════════════════════════════════════════════
+const PLANT_TYPES = {
+  'douglas-fir':          { label:'Douglas Fir',           category:'Large Conifer',     dot:'#1e4228', colors:['#121f16','#1a2e1f','#223c29'], renderStyle:'conifer',          size:{min:16,max:22} },
+  'western-red-cedar':    { label:'Western Red Cedar',     category:'Large Conifer',     dot:'#20462e', colors:['#14201c','#1b3028','#224030'], renderStyle:'conifer',          size:{min:14,max:20} },
+  'shore-pine':           { label:'Shore Pine',            category:'Medium Conifer',    dot:'#253d2a', colors:['#161e18','#1e2e20','#253c28'], renderStyle:'conifer',          size:{min:12,max:17} },
+  'bigleaf-maple':        { label:'Bigleaf Maple',         category:'Deciduous Tree',    dot:'#3d7a24', colors:['#243d14','#30521c','#3e6a24'], renderStyle:'deciduous',        size:{min:13,max:18} },
+  'pacific-dogwood':      { label:'Pacific Dogwood',       category:'Ornamental Tree',   dot:'#5a7e34', colors:['#364c1e','#47632a','#5a7a35'], renderStyle:'flowering-tree',   size:{min:9,max:13},  flowerColor:'#f8f0e0' },
+  'pacific-rhododendron': { label:'Pacific Rhododendron',  category:'Flowering Shrub',   dot:'#6e9040', colors:['#3a4e22','#4e6830','#658040'], renderStyle:'flowering-shrub',  size:{min:10,max:15}, flowerColor:'#d060a8' },
+  'nootka-rose':          { label:'Nootka Rose',           category:'Flowering Shrub',   dot:'#a04870', colors:['#4e2838','#663448','#844060'], renderStyle:'flowering-shrub',  size:{min:7,max:11},  flowerColor:'#ee88b8' },
+  'salal':                { label:'Salal',                 category:'Native Shrub',      dot:'#3a7050', colors:['#243e30','#345440','#406850'], renderStyle:'shrub',            size:{min:7,max:11} },
+  'oregon-grape':         { label:'Oregon Grape',          category:'Native Shrub',      dot:'#347850', colors:['#1e3c2e','#2c5040','#386452'], renderStyle:'shrub',            size:{min:6,max:10} },
+  'sword-fern':           { label:'Sword Fern',            category:'Ground Cover',      dot:'#3a8840', colors:['#246030','#309040','#3aaa4a'], renderStyle:'fern',             size:{min:6,max:10} },
+};
+const PLANT_ORDER = ['douglas-fir','western-red-cedar','shore-pine','bigleaf-maple','pacific-dogwood','pacific-rhododendron','nootka-rose','salal','oregon-grape','sword-fern'];
+
+// ═══════════════════════════════════════════════════════
+// BUILDING DEFINITIONS  (scaled to 1400×1000 canvas)
+// ═══════════════════════════════════════════════════════
+const BUILDING_DEFS = [
+  { id:'climate-pledge',    name:'Climate Pledge Arena',      desc:'Renovated multi-purpose arena (formerly KeyArena)',      x:285,  y:265, width:215, height:168, color:'#3b82f6', shape:'oval'   },
+  { id:'mccaw-hall',        name:'McCaw Hall',                desc:'Seattle Opera and Pacific Northwest Ballet',             x:258,  y:510, width:148, height:100, color:'#8b5cf6', shape:'rect'   },
+  { id:'memorial-stadium',  name:'Memorial Stadium',          desc:'Athletic stadium and events venue',                      x:715,  y:172, width:178, height:112, color:'#6b7280', shape:'rect'   },
+  { id:'armory',            name:'Armory',                    desc:'Food hall, community and event space',                   x:515,  y:500, width:180, height:138, color:'#d97706', shape:'rect'   },
+  { id:'pacific-science',   name:'Pacific Science Center',    desc:'Science museum with IMAX and arched walkways',           x:314,  y:742, width:205, height:130, color:'#0891b2', shape:'rect'   },
+  { id:'space-needle',      name:'Space Needle',              desc:'Iconic 1962 World\'s Fair observation tower',             x:1050, y:245, width:62,  height:62,  color:'#f59e0b', shape:'circle' },
+  { id:'chihuly',           name:'Chihuly Garden & Glass',    desc:'Museum celebrating Dale Chihuly\'s glass art',            x:900,  y:405, width:130, height:88,  color:'#ec4899', shape:'rect'   },
+  { id:'fountain',          name:'International Fountain',    desc:'Central plaza water feature',                            x:728,  y:520, width:80,  height:80,  color:'#38bdf8', shape:'circle' },
+  { id:'childrens-theatre', name:"Children's Theatre",        desc:'Seattle Children\'s Theatre performing arts venue',       x:988,  y:614, width:124, height:80,  color:'#a78bfa', shape:'rect'   },
+  { id:'fisher-pavilion',   name:'Fisher Pavilion',           desc:'Flexible indoor/outdoor event pavilion',                 x:518,  y:673, width:105, height:68,  color:'#6ee7b7', shape:'rect'   },
+  { id:'monorail',          name:'Monorail Station',          desc:'Monorail terminal connecting to downtown Seattle',       x:915,  y:240, width:88,  height:52,  color:'#fb923c', shape:'rect'   },
+];
+
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+let buildings           = BUILDING_DEFS.map(b => ({...b}));
+let selectedId          = null;
+let dragging            = null;    // { building, offsetX, offsetY }
+let resizing            = null;    // { building, handle, startX, startY, origWidth, origHeight }
+let highlightedPlantType = null;
+let vegSeed             = Math.random() * 99999;
+let vegetationCache     = null;
+let layoutCache         = null;
+let showGrid            = false;
+let showLabels          = true;
+let showShadows         = true;
+let showPlazas          = true;
+let showPerimeter       = true;
+
+const cfg = { density:0.5, treeSize:1.0, spacing:50, pathWidth:16, extraLinks:3 };
+
+// ═══════════════════════════════════════════════════════
+// CANVAS / SCALE + ZOOM/PAN
+// ═══════════════════════════════════════════════════════
+const canvas    = document.getElementById('canvas');
+const ctx       = canvas.getContext('2d');
+const container = document.getElementById('canvas-container');
+const VW = 1400, VH = 1000;
+
+// Base scale/offset (fit-to-screen, recomputed on resize)
+let baseScale = 1, baseOffX = 0, baseOffY = 0;
+// User-controlled zoom/pan layered on top
+let userZoom = 1.0, panX = 0, panY = 0;
+// Effective values used everywhere
+let scale = 1, offX = 0, offY = 0;
+
+let middlePan = null; // { startX, startY, startPanX, startPanY }
+
+function applyViewTransform() {
+  scale = baseScale * userZoom;
+  offX  = baseOffX  + panX;
+  offY  = baseOffY  + panY;
+}
+
+function resizeCanvas() {
+  const { width, height } = container.getBoundingClientRect();
+  canvas.width = width; canvas.height = height;
+  const pad = 24;
+  baseScale = Math.min((width - pad*2) / VW, (height - pad*2) / VH);
+  baseOffX  = (width  - VW * baseScale) / 2;
+  baseOffY  = (height - VH * baseScale) / 2;
+  applyViewTransform();
+  invalidate();
+}
+
+function resetView() {
+  userZoom = 1.0; panX = 0; panY = 0;
+  applyViewTransform();
+  invalidate();
+}
+
+function toVirtual(cx, cy) { return { x:(cx-offX)/scale, y:(cy-offY)/scale }; }
+
+// ═══════════════════════════════════════════════════════
+// SEEDED RNG
+// ═══════════════════════════════════════════════════════
+class Rng {
+  constructor(seed) { this.s = seed | 0 || 1; }
+  next()  { this.s = Math.imul(48271, this.s) | 0; return ((this.s>>>0)/0x80000000)-1; }
+  rand()  { return Math.abs(this.next()); }
+  range(a,b) { return a + this.rand()*(b-a); }
+}
+
+// ═══════════════════════════════════════════════════════
+// GEOMETRY
+// ═══════════════════════════════════════════════════════
+function getBoundaryPoint(b, tx, ty) {
+  const dx=tx-b.x, dy=ty-b.y, dist=Math.hypot(dx,dy);
+  if (dist<0.1) return {x:b.x,y:b.y};
+  const nx=dx/dist, ny=dy/dist;
+  if (b.shape==='circle') return {x:b.x+nx*b.width/2, y:b.y+ny*b.width/2};
+  if (b.shape==='oval') {
+    const rx=b.width/2, ry=b.height/2, t=1/Math.sqrt((nx/rx)**2+(ny/ry)**2);
+    return {x:b.x+nx*t, y:b.y+ny*t};
+  }
+  const hw=b.width/2, hh=b.height/2;
+  const tx2=Math.abs(nx)>1e-9?hw/Math.abs(nx):Infinity;
+  const ty2=Math.abs(ny)>1e-9?hh/Math.abs(ny):Infinity;
+  const t2=Math.min(tx2,ty2);
+  return {x:b.x+nx*t2, y:b.y+ny*t2};
+}
+
+function pointInBuilding(px, py, b) {
+  const dx=px-b.x, dy=py-b.y;
+  if (b.shape==='circle') return Math.hypot(dx,dy)<=b.width/2+2;
+  if (b.shape==='oval')   return (dx/(b.width/2))**2+(dy/(b.height/2))**2<=1.04;
+  return Math.abs(dx)<=b.width/2+2 && Math.abs(dy)<=b.height/2+2;
+}
+
+function hitBuilding(px, py) {
+  for (let i=buildings.length-1; i>=0; i--) if (pointInBuilding(px,py,buildings[i])) return buildings[i];
+  return null;
+}
+
+function isNearBuilding(px, py, margin) {
+  for (const b of buildings) {
+    if (b.shape==='circle') { if (Math.hypot(px-b.x,py-b.y)<b.width/2+margin) return true; }
+    else if (b.shape==='oval') {
+      const rx=b.width/2+margin, ry=b.height/2+margin;
+      if ((px-b.x)**2/rx**2+(py-b.y)**2/ry**2<1) return true;
+    } else { if (Math.abs(px-b.x)<b.width/2+margin && Math.abs(py-b.y)<b.height/2+margin) return true; }
+  }
+  return false;
+}
+
+function distToSegment(px,py,x1,y1,x2,y2) {
+  const dx=x2-x1,dy=y2-y1,len2=dx*dx+dy*dy;
+  if (len2<0.01) return Math.hypot(px-x1,py-y1);
+  const t=Math.max(0,Math.min(1,((px-x1)*dx+(py-y1)*dy)/len2));
+  return Math.hypot(px-(x1+t*dx),py-(y1+t*dy));
+}
+
+function isNearAnyPath(px,py,minDist,paths) {
+  for (const p of paths) if (distToSegment(px,py,p.x1,p.y1,p.x2,p.y2)<minDist) return true;
+  return false;
+}
+
+function isNearExistingPlant(px,py,minDist,plants) {
+  for (const p of plants) if (Math.hypot(px-p.x,py-p.y)<minDist) return true;
+  return false;
+}
+
+function inBounds(x,y,margin=25) { return x>=margin&&x<=VW-margin&&y>=margin&&y<=VH-margin; }
+
+function getBuildingPerimeterSamples(b, spacing) {
+  const pts=[];
+  if (b.shape==='circle'||b.shape==='oval') {
+    const rx=b.width/2, ry=b.height/2;
+    const circ=Math.PI*(3*(rx+ry)-Math.sqrt((3*rx+ry)*(rx+3*ry)));
+    const n=Math.max(4,Math.floor(circ/spacing));
+    for (let i=0;i<n;i++){const a=(i/n)*Math.PI*2;pts.push([b.x+rx*Math.cos(a),b.y+ry*Math.sin(a)]);}
+  } else {
+    const hw=b.width/2,hh=b.height/2;
+    for (let x=-hw;x<=hw;x+=spacing) pts.push([b.x+x,b.y-hh]);
+    for (let y=-hh;y<=hh;y+=spacing) pts.push([b.x+hw,b.y+y]);
+    for (let x=hw;x>=-hw;x-=spacing) pts.push([b.x+x,b.y+hh]);
+    for (let y=hh;y>=-hh;y-=spacing) pts.push([b.x-hw,b.y+y]);
+  }
+  return pts;
+}
+
+// ═══════════════════════════════════════════════════════
+// RESIZE HANDLES
+// ═══════════════════════════════════════════════════════
+const HANDLE_R     = 5.5;   // draw radius (virtual px)
+const HANDLE_HIT_R = 9;     // hit radius (virtual px)
+
+function getResizeHandles(b) {
+  const hw=b.width/2, hh=b.height/2;
+  if (b.shape==='circle') {
+    const r=hw;
+    return [{dir:'e',x:b.x+r,y:b.y},{dir:'w',x:b.x-r,y:b.y},{dir:'s',x:b.x,y:b.y+r},{dir:'n',x:b.x,y:b.y-r}];
+  }
+  return [
+    {dir:'nw',x:b.x-hw,y:b.y-hh},{dir:'n',x:b.x,y:b.y-hh},{dir:'ne',x:b.x+hw,y:b.y-hh},
+    {dir:'e', x:b.x+hw,y:b.y},
+    {dir:'se',x:b.x+hw,y:b.y+hh},{dir:'s',x:b.x,y:b.y+hh},{dir:'sw',x:b.x-hw,y:b.y+hh},
+    {dir:'w', x:b.x-hw,y:b.y},
+  ];
+}
+
+function hitResizeHandle(vx, vy, b) {
+  for (const h of getResizeHandles(b)) if (Math.hypot(vx-h.x,vy-h.y)<HANDLE_HIT_R) return h;
+  return null;
+}
+
+const RESIZE_CURSORS = {nw:'nw-resize',n:'n-resize',ne:'ne-resize',e:'e-resize',se:'se-resize',s:'s-resize',sw:'sw-resize',w:'w-resize'};
+
+function drawResizeHandles(b) {
+  ctx.save();
+  for (const h of getResizeHandles(b)) {
+    ctx.fillStyle='rgba(0,0,0,0.3)';
+    ctx.beginPath(); ctx.arc(h.x+1,h.y+1,HANDLE_R,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#ffffff';
+    ctx.beginPath(); ctx.arc(h.x,h.y,HANDLE_R,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#34d399'; ctx.lineWidth=1.8;
+    ctx.beginPath(); ctx.arc(h.x,h.y,HANDLE_R,0,Math.PI*2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ═══════════════════════════════════════════════════════
+// PATH GENERATION  (MST + extra links)
+// ═══════════════════════════════════════════════════════
+function generateLayout() {
+  const n=buildings.length;
+  const edges=[];
+  for (let i=0;i<n;i++) for (let j=i+1;j<n;j++)
+    edges.push({i,j,dist:Math.hypot(buildings[i].x-buildings[j].x,buildings[i].y-buildings[j].y)});
+  edges.sort((a,b)=>a.dist-b.dist);
+
+  const parent=buildings.map((_,k)=>k), rank=new Array(n).fill(0);
+  function find(x){return parent[x]===x?x:(parent[x]=find(parent[x]));}
+  function union(a,b){const pa=find(a),pb=find(b);if(pa===pb)return false;if(rank[pa]<rank[pb])parent[pa]=pb;else if(rank[pa]>rank[pb])parent[pb]=pa;else{parent[pb]=pa;rank[pa]++;}return true;}
+
+  const mstSet=new Set(), mstEdges=[];
+  for (const e of edges) if(union(e.i,e.j)){mstEdges.push(e);mstSet.add(`${e.i}-${e.j}`);}
+
+  const extras=edges.filter(e=>!mstSet.has(`${e.i}-${e.j}`));
+  for (let k=0;k<Math.min(cfg.extraLinks,extras.length);k++) mstEdges.push(extras[k]);
+
+  const paths=mstEdges.map(e=>{
+    const a=buildings[e.i],b=buildings[e.j];
+    const p1=getBoundaryPoint(a,b.x,b.y), p2=getBoundaryPoint(b,a.x,a.y);
+    return {x1:p1.x,y1:p1.y,x2:p2.x,y2:p2.y};
+  });
+
+  const perimPath=generatePerimeterPath();
+  layoutCache={paths,perimPath};
+  return layoutCache;
+}
+
+function generatePerimeterPath() {
+  const pad=26;
+  const xs1=buildings.map(b=>b.x-b.width/2),  xs2=buildings.map(b=>b.x+b.width/2);
+  const ys1=buildings.map(b=>b.y-b.height/2), ys2=buildings.map(b=>b.y+b.height/2);
+  return {minX:Math.min(...xs1)-pad, maxX:Math.max(...xs2)+pad, minY:Math.min(...ys1)-pad, maxY:Math.max(...ys2)+pad};
+}
+
+// ═══════════════════════════════════════════════════════
+// STRUCTURED LANDSCAPING  (density-aware)
+// ═══════════════════════════════════════════════════════
+function generateVegetation(layout) {
+  const rng    = new Rng(vegSeed);
+  const plants = [], inventory = {};
+  const paths  = layout.paths;
+  const d      = cfg.density;                          // 0.04 – 2.0
+
+  // Density factor: controls spacing tightness + placement probability
+  const dFactor = Math.max(0.25, Math.min(2.0, d));
+  const prob    = (base) => Math.min(1, d * base);    // clamped to [0,1]
+
+  function addPlant(x, y, typeId) {
+    const t=PLANT_TYPES[typeId];
+    plants.push({x, y, typeId, size:rng.range(t.size.min,t.size.max)});
+    inventory[typeId]=(inventory[typeId]||0)+1;
+  }
+
+  // ── Zone 1: Tree Allées along sidewalks ─────────────────────
+  const ALLÉE_TYPES  = ['douglas-fir','shore-pine','western-red-cedar'];
+  const ALLÉE_OFFSET = cfg.pathWidth/2 + 15;
+  const ALLÉE_SPACE  = Math.max(22, cfg.spacing / dFactor);     // tighter at high d
+  const BUILD_MARGIN = 20;
+  const PATH_MARGIN  = cfg.pathWidth/2 + 11;
+  const MIN_ALLÉE_DIST = Math.max(10, ALLÉE_SPACE * 0.55);
+
+  for (const path of paths) {
+    const dx=path.x2-path.x1, dy=path.y2-path.y1, len=Math.hypot(dx,dy);
+    if (len<50) continue;
+    const nx=dx/len, ny=dy/len, px=-ny, py=nx;
+    const steps=Math.floor((len-30)/ALLÉE_SPACE);
+    for (let s=0;s<=steps;s++) {
+      const t=22+s*ALLÉE_SPACE;
+      const cx=path.x1+nx*t, cy=path.y1+ny*t;
+      for (const sign of [-1,1]) {
+        const tx=cx+px*ALLÉE_OFFSET*sign, ty=cy+py*ALLÉE_OFFSET*sign;
+        if (!inBounds(tx,ty)) continue;
+        if (isNearBuilding(tx,ty,BUILD_MARGIN)) continue;
+        if (isNearAnyPath(tx,ty,PATH_MARGIN,paths)) continue;
+        if (isNearExistingPlant(tx,ty,MIN_ALLÉE_DIST,plants)) continue;
+        if (rng.rand()>prob(1.0)) continue;
+        addPlant(tx,ty,ALLÉE_TYPES[Math.floor(rng.rand()*ALLÉE_TYPES.length)]);
+      }
+    }
+  }
+
+  // ── Zone 2: Foundation shrubs around buildings ───────────────
+  const FOUND_SHRUB_TYPES = ['salal','oregon-grape','pacific-rhododendron','nootka-rose'];
+  const FOUND_OFFSET      = 16;
+  const FOUND_SPACE       = Math.max(12, 22 / dFactor);
+  const FOUND_PATH_CLEAR  = cfg.pathWidth/2 + 9;
+  const MIN_FOUND_DIST    = Math.max(9, FOUND_SPACE * 0.55);
+
+  for (const b of buildings) {
+    for (const [bx,by] of getBuildingPerimeterSamples(b, FOUND_SPACE)) {
+      const dx2=bx-b.x, dy2=by-b.y, d2=Math.hypot(dx2,dy2);
+      if (d2<1) continue;
+      const tx=bx+(dx2/d2)*FOUND_OFFSET, ty=by+(dy2/d2)*FOUND_OFFSET;
+      if (!inBounds(tx,ty,10)) continue;
+      if (isNearAnyPath(tx,ty,FOUND_PATH_CLEAR,paths)) continue;
+      if (isNearExistingPlant(tx,ty,MIN_FOUND_DIST,plants)) continue;
+      if (rng.rand()>prob(0.75)) continue;
+      addPlant(tx,ty,FOUND_SHRUB_TYPES[Math.floor(rng.rand()*FOUND_SHRUB_TYPES.length)]);
+    }
+  }
+
+  // ── Zone 3: Sword Fern ground cover in shaded nooks ─────────
+  const existingCount=plants.length;
+  for (let k=0;k<existingCount;k++) {
+    const p=plants[k];
+    if (p.typeId==='sword-fern') continue;
+    if (rng.rand()>prob(0.65)) continue;
+    const angle=rng.rand()*Math.PI*2, dist=rng.range(13,22);
+    const fx=p.x+Math.cos(angle)*dist, fy=p.y+Math.sin(angle)*dist;
+    if (!inBounds(fx,fy)) continue;
+    if (isNearBuilding(fx,fy,12)) continue;
+    if (isNearAnyPath(fx,fy,cfg.pathWidth/2+8,paths)) continue;
+    if (isNearExistingPlant(fx,fy,Math.max(9,12/dFactor),plants)) continue;
+    addPlant(fx,fy,'sword-fern');
+  }
+
+  // ── Zone 4: Specimen trees in open lawns ────────────────────
+  const SPEC_TYPES     = ['bigleaf-maple','pacific-dogwood','bigleaf-maple'];
+  const SPEC_STEP      = Math.max(52, 95 / dFactor);
+  const SPEC_BUILD_CLR = 42;
+  const SPEC_PATH_CLR  = cfg.pathWidth/2 + 30;
+
+  for (let gx=60;gx<VW-60;gx+=SPEC_STEP) {
+    for (let gy=60;gy<VH-60;gy+=SPEC_STEP) {
+      const jx=gx+rng.range(-20,20), jy=gy+rng.range(-20,20);
+      if (isNearBuilding(jx,jy,SPEC_BUILD_CLR)) continue;
+      if (isNearAnyPath(jx,jy,SPEC_PATH_CLR,paths)) continue;
+      if (isNearExistingPlant(jx,jy,Math.max(48,55/dFactor),plants)) continue;
+      if (rng.rand()>prob(0.40)) continue;
+      addPlant(jx,jy,SPEC_TYPES[Math.floor(rng.rand()*SPEC_TYPES.length)]);
+    }
+  }
+
+  vegetationCache={plants,inventory};
+  return {plants,inventory};
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDERING
+// ═══════════════════════════════════════════════════════
+const PATH_FILL   = '#ddd5c2';
+const PATH_BORDER = '#b5ac9a';
+const PATH_SEAM   = '#c9c1ae';
+const PLAZA_FILL  = '#e3daC6';
+const PERIM_FILL  = '#d4cab8';
+
+let rafId=null, dirty=true;
+function invalidate() { dirty=true; if (!rafId) rafId=requestAnimationFrame(renderFrame); }
+function renderFrame() { rafId=null; if (!dirty) return; dirty=false; render(); }
+
+function render() {
+  const W=canvas.width, H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.save();
+  ctx.translate(offX,offY); ctx.scale(scale,scale);
+
+  drawBackground();
+  if (showGrid) drawGrid();
+
+  const layout = layoutCache  || generateLayout();
+  const veg    = vegetationCache || generateVegetation(layout);
+  const plants = veg.plants || veg;
+
+  if (showPlazas) drawPlazas();
+  drawVegetation(plants);          // vegetation first…
+  if (showPerimeter) drawPerimeterPath(layout.perimPath);
+  drawPaths(layout.paths);         // …sidewalks on top
+  drawBuildings();
+
+  ctx.restore();
+  updateStats(layout, veg);
+}
+
+function drawBackground() {
+  ctx.fillStyle='#3b6648'; ctx.fillRect(0,0,VW,VH);
+  ctx.save(); ctx.globalAlpha=0.035; ctx.fillStyle='#ffffff';
+  const sw=44; for (let x=0;x<VW;x+=sw*2) ctx.fillRect(x,0,sw,VH);
+  ctx.restore();
+}
+
+function drawGrid() {
+  ctx.save(); ctx.strokeStyle='rgba(255,255,255,0.05)'; ctx.lineWidth=0.5;
+  for (let x=0;x<=VW;x+=50){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,VH);ctx.stroke();}
+  for (let y=0;y<=VH;y+=50){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(VW,y);ctx.stroke();}
+  ctx.restore();
+}
+
+function drawPlazas() {
+  ctx.save();
+  for (const b of buildings) {
+    const ps=Math.max(b.width,b.height)*0.15+12;
+    ctx.fillStyle=PLAZA_FILL; ctx.globalAlpha=0.52;
+    if (b.shape==='circle') { ctx.beginPath(); ctx.arc(b.x,b.y,b.width/2+ps,0,Math.PI*2); ctx.fill(); }
+    else if (b.shape==='oval') { ctx.beginPath(); ctx.ellipse(b.x,b.y,b.width/2+ps,b.height/2+ps,0,0,Math.PI*2); ctx.fill(); }
+    else { roundRect(ctx,b.x-b.width/2-ps,b.y-b.height/2-ps,b.width+ps*2,b.height+ps*2,10); ctx.fill(); }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+
+// ── Two-pass vegetation draw: supports plant-type highlighting ─
+function drawVegetation(plants) {
+  ctx.save();
+  const sorted=[...plants].sort((a,b)=>(a.y+a.size)-(b.y+b.size));
+
+  if (highlightedPlantType!==null) {
+    // Pass 1: non-matching plants dimmed
+    ctx.globalAlpha=0.10;
+    for (const p of sorted) if (p.typeId!==highlightedPlantType) drawPlantBody(ctx,p,false);
+    ctx.globalAlpha=1;
+
+    // Pass 2: matching plants at full opacity + amber highlight ring
+    for (const p of sorted) {
+      if (p.typeId===highlightedPlantType) {
+        drawPlantBody(ctx,p,true);
+        const s=p.size*cfg.treeSize;
+        ctx.save();
+        ctx.strokeStyle='#fbbf24'; ctx.lineWidth=2.5;
+        ctx.shadowColor='#fbbf24'; ctx.shadowBlur=9;
+        ctx.beginPath(); ctx.arc(p.x,p.y,s+5.5,0,Math.PI*2); ctx.stroke();
+        ctx.restore();
+      }
+    }
+  } else {
+    for (const p of sorted) drawPlantBody(ctx,p,true);
+  }
+  ctx.restore();
+}
+
+function drawPlantBody(ctx, plant, withShadow) {
+  const {x,y,typeId,size}=plant;
+  const s=size*cfg.treeSize, t=PLANT_TYPES[typeId];
+  if (!t) return;
+
+  if (withShadow && showShadows) {
+    ctx.fillStyle='rgba(0,0,0,0.16)';
+    ctx.beginPath(); ctx.ellipse(x+s*0.22,y+s*0.28,s*0.9,s*0.54,0.35,0,Math.PI*2); ctx.fill();
+  }
+
+  if (t.renderStyle==='conifer') {
+    ctx.fillStyle=t.colors[0]; ctx.beginPath(); ctx.arc(x,y,s,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=t.colors[1]; ctx.beginPath(); ctx.arc(x,y,s*0.68,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=t.colors[2]; ctx.beginPath(); ctx.arc(x-s*0.14,y-s*0.18,s*0.34,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.arc(x,y,Math.max(1.5,s*0.09),0,Math.PI*2); ctx.fill();
+
+  } else if (t.renderStyle==='deciduous') {
+    ctx.fillStyle=t.colors[0]; ctx.beginPath(); ctx.arc(x,y,s,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=t.colors[1]; ctx.beginPath(); ctx.arc(x,y,s*0.78,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=t.colors[2]; ctx.beginPath(); ctx.arc(x-s*0.22,y-s*0.26,s*0.48,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.arc(x,y,Math.max(1.5,s*0.11),0,Math.PI*2); ctx.fill();
+
+  } else if (t.renderStyle==='flowering-tree') {
+    ctx.fillStyle=t.colors[0]; ctx.beginPath(); ctx.arc(x,y,s,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=t.colors[1]; ctx.beginPath(); ctx.arc(x,y,s*0.75,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=t.colors[2]; ctx.beginPath(); ctx.arc(x-s*0.2,y-s*0.22,s*0.45,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=t.flowerColor||'#f8f0e0';
+    for (let i=0;i<4;i++){const a=(i/4)*Math.PI*2+0.4;ctx.beginPath();ctx.arc(x+Math.cos(a)*s*0.55,y+Math.sin(a)*s*0.55,s*0.16,0,Math.PI*2);ctx.fill();}
+
+  } else if (t.renderStyle==='flowering-shrub') {
+    ctx.fillStyle=t.colors[0]; ctx.beginPath(); ctx.arc(x,y,s,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=t.colors[1]; ctx.beginPath(); ctx.arc(x-s*0.28,y-s*0.1,s*0.72,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=t.colors[2]; ctx.beginPath(); ctx.arc(x+s*0.18,y-s*0.22,s*0.52,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=t.flowerColor||'#e888b0';
+    for (let i=0;i<3;i++){const a=(i/3)*Math.PI*2+1.0;ctx.beginPath();ctx.arc(x+Math.cos(a)*s*0.52,y+Math.sin(a)*s*0.52,s*0.2,0,Math.PI*2);ctx.fill();}
+
+  } else if (t.renderStyle==='shrub') {
+    ctx.fillStyle=t.colors[0]; ctx.beginPath(); ctx.arc(x,y,s,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=t.colors[1]; ctx.beginPath(); ctx.arc(x-s*0.3,y-s*0.08,s*0.72,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=t.colors[2]; ctx.beginPath(); ctx.arc(x+s*0.2,y-s*0.18,s*0.52,0,Math.PI*2); ctx.fill();
+
+  } else if (t.renderStyle==='fern') {
+    // Outer fronds
+    ctx.strokeStyle=t.colors[0]; ctx.lineWidth=1.6; ctx.lineCap='round';
+    for (let i=0;i<8;i++){const a=(i/8)*Math.PI*2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*s,y+Math.sin(a)*s);ctx.stroke();}
+    // Mid fronds (brighter, shorter)
+    ctx.strokeStyle=t.colors[1]; ctx.lineWidth=1.1;
+    for (let i=0;i<8;i++){const a=(i/8)*Math.PI*2+Math.PI/8;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*s*0.65,y+Math.sin(a)*s*0.65);ctx.stroke();}
+    // Centre boss
+    ctx.fillStyle=t.colors[2]; ctx.beginPath(); ctx.arc(x,y,s*0.32,0,Math.PI*2); ctx.fill();
+  }
+}
+
+function drawPerimeterPath(p) {
+  if (!p) return;
+  const {minX,minY,maxX,maxY}=p, r=22, pw=cfg.pathWidth*0.72;
+  ctx.save();
+  ctx.strokeStyle='rgba(0,0,0,0.22)'; ctx.lineWidth=pw+4; ctx.lineJoin='round'; ctx.lineCap='round';
+  drawRoundedRect(ctx,minX,minY,maxX-minX,maxY-minY,r); ctx.stroke();
+  ctx.strokeStyle=PERIM_FILL; ctx.lineWidth=pw;
+  drawRoundedRect(ctx,minX,minY,maxX-minX,maxY-minY,r); ctx.stroke();
+  ctx.strokeStyle=PATH_BORDER; ctx.lineWidth=1;
+  drawRoundedRect(ctx,minX,minY,maxX-minX,maxY-minY,r); ctx.stroke();
+  ctx.restore();
+}
+
+function drawPaths(paths) {
+  const pw=cfg.pathWidth;
+  ctx.save(); ctx.lineCap='round'; ctx.lineJoin='round';
+
+  ctx.strokeStyle='rgba(0,0,0,0.28)'; ctx.lineWidth=pw+6;
+  for (const p of paths){ctx.beginPath();ctx.moveTo(p.x1,p.y1);ctx.lineTo(p.x2,p.y2);ctx.stroke();}
+
+  ctx.strokeStyle=PATH_BORDER; ctx.lineWidth=pw+2.5;
+  for (const p of paths){ctx.beginPath();ctx.moveTo(p.x1,p.y1);ctx.lineTo(p.x2,p.y2);ctx.stroke();}
+
+  ctx.strokeStyle=PATH_FILL; ctx.lineWidth=pw;
+  for (const p of paths){ctx.beginPath();ctx.moveTo(p.x1,p.y1);ctx.lineTo(p.x2,p.y2);ctx.stroke();}
+
+  ctx.strokeStyle=PATH_SEAM; ctx.lineWidth=1.2; ctx.setLineDash([8,13]);
+  for (const p of paths){ctx.beginPath();ctx.moveTo(p.x1,p.y1);ctx.lineTo(p.x2,p.y2);ctx.stroke();}
+  ctx.setLineDash([]);
+
+  // Intersection roundels
+  const juncs=new Map();
+  for (const p of paths) {
+    for (const k of [`${Math.round(p.x1)},${Math.round(p.y1)}`,`${Math.round(p.x2)},${Math.round(p.y2)}`])
+      juncs.set(k,(juncs.get(k)||0)+1);
+  }
+  for (const [k,count] of juncs) {
+    if (count>=2) {
+      const [jx,jy]=k.split(',').map(Number);
+      ctx.fillStyle=PATH_FILL; ctx.strokeStyle=PATH_BORDER; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.arc(jx,jy,pw/2+2.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// ── Buildings (labels drawn ON building in black) ──────────────
+function drawBuildings() {
+  ctx.save();
+  for (const b of buildings) {
+    const isSel=b.id===selectedId, isDrag=dragging&&dragging.building.id===b.id;
+    if (showShadows) {
+      const so=isDrag?15:7;
+      ctx.fillStyle='rgba(0,0,0,0.38)';
+      ctx.save(); ctx.translate(so,so); drawBuildingShape(ctx,b); ctx.fill(); ctx.restore();
+    }
+    ctx.fillStyle=b.color; drawBuildingShape(ctx,b); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.13)'; drawBuildingShape(ctx,b); ctx.fill();
+    if (isSel) {
+      ctx.strokeStyle='rgba(52,211,153,0.42)'; ctx.lineWidth=9;
+      drawBuildingShape(ctx,b); ctx.stroke();
+    }
+    ctx.strokeStyle=isSel?'#34d399':'rgba(255,255,255,0.38)'; ctx.lineWidth=isSel?2.5:1.2;
+    drawBuildingShape(ctx,b); ctx.stroke();
+    if (showLabels) drawBuildingLabel(ctx,b);
+    if (isSel) drawResizeHandles(b);
+  }
+  ctx.restore();
+}
+
+function drawBuildingLabel(ctx,b) {
+  const innerW=(b.shape==='circle')?b.width*0.72:b.width*0.84;
+  const innerH=(b.shape==='circle')?b.height*0.72:b.height*0.80;
+  let fontSize=11, lines=[];
+  for (fontSize=11;fontSize>=5.5;fontSize-=0.5) {
+    ctx.font=`bold ${fontSize}px Segoe UI, sans-serif`;
+    lines=wrapText(ctx,b.name,innerW);
+    if (lines.length*(fontSize+2)<=innerH-4) break;
+  }
+  const lineH=fontSize+2.2;
+  let startY=b.y-lines.length*lineH/2+fontSize*0.5;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  for (const line of lines) {
+    ctx.font=`bold ${fontSize}px Segoe UI, sans-serif`;
+    ctx.fillStyle='rgba(255,255,255,0.65)';
+    for (const [ox,oy] of [[1,1],[-1,-1],[1,-1],[-1,1]]) ctx.fillText(line,b.x+ox,startY+oy);
+    ctx.fillStyle='#111111'; ctx.fillText(line,b.x,startY);
+    startY+=lineH;
+  }
+}
+
+function wrapText(ctx,text,maxWidth) {
+  const words=text.split(' '), lines=[];
+  let cur='';
+  for (const w of words) {
+    const test=cur?cur+' '+w:w;
+    if (ctx.measureText(test).width>maxWidth&&cur){lines.push(cur);cur=w;}else cur=test;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+function drawBuildingShape(ctx,b) {
+  ctx.beginPath();
+  if (b.shape==='circle') ctx.arc(b.x,b.y,b.width/2,0,Math.PI*2);
+  else if (b.shape==='oval') ctx.ellipse(b.x,b.y,b.width/2,b.height/2,0,0,Math.PI*2);
+  else { const r=Math.min(10,b.width*0.1,b.height*0.1); roundRect(ctx,b.x-b.width/2,b.y-b.height/2,b.width,b.height,r); }
+}
+
+function drawRoundedRect(ctx,x,y,w,h,r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.arcTo(x+w,y,x+w,y+r,r);
+  ctx.lineTo(x+w,y+h-r); ctx.arcTo(x+w,y+h,x+w-r,y+h,r);
+  ctx.lineTo(x+r,y+h); ctx.arcTo(x,y+h,x,y+h-r,r);
+  ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+r,y,r); ctx.closePath();
+}
+
+function roundRect(ctx,x,y,w,h,r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.arcTo(x+w,y,x+w,y+r,r);
+  ctx.lineTo(x+w,y+h-r); ctx.arcTo(x+w,y+h,x+w-r,y+h,r);
+  ctx.lineTo(x+r,y+h); ctx.arcTo(x,y+h,x,y+h-r,r);
+  ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+r,y,r); ctx.closePath();
+}
+
+// ═══════════════════════════════════════════════════════
+// STATS + PLANT INVENTORY
+// ═══════════════════════════════════════════════════════
+function updateStats(layout, veg) {
+  const total=VW*VH;
+  const builtArea=buildings.reduce((s,b)=>{
+    if (b.shape==='circle') return s+Math.PI*(b.width/2)**2;
+    if (b.shape==='oval')   return s+Math.PI*(b.width/2)*(b.height/2);
+    return s+b.width*b.height;
+  },0);
+  const pathArea=layout.paths.reduce((s,p)=>s+Math.hypot(p.x2-p.x1,p.y2-p.y1)*cfg.pathWidth,0);
+  const green=Math.max(0,total-builtArea-pathArea);
+  const plants=veg.plants||veg, inv=veg.inventory||{};
+
+  el('stat-green').textContent=pct(green,total);
+  el('stat-built').textContent=pct(builtArea,total);
+  el('stat-paths').textContent=pct(pathArea,total);
+  el('stat-trees').textContent=plants.length;
+
+  // Rebuild inventory HTML (preserve active state via highlightedPlantType)
+  const categories={};
+  for (const id of PLANT_ORDER) {
+    const t=PLANT_TYPES[id], cat=t.category;
+    if (!categories[cat]) categories[cat]=[];
+    categories[cat].push({id,label:t.label,dot:t.dot,count:inv[id]||0});
+  }
+  let totalPlants=0, html='';
+  for (const [cat,items] of Object.entries(categories)) {
+    const catTotal=items.reduce((s,i)=>s+i.count,0);
+    if (catTotal===0) continue;
+    html+=`<div class="inv-category">${cat}</div>`;
+    for (const item of items) {
+      if (!item.count) continue;
+      const active=item.id===highlightedPlantType?' active':'';
+      html+=`<div class="inv-item${active}" data-typeid="${item.id}">
+        <div class="inv-dot" style="background:${item.dot}"></div>
+        <span class="inv-name">${item.label}</span>
+        <span class="inv-count">${item.count}</span>
+      </div>`;
+      totalPlants+=item.count;
+    }
+  }
+  if (totalPlants>0) html+=`<div class="inv-total"><span>Total Plants</span><span>${totalPlants}</span></div>`;
+  else html='<span style="font-size:11px;color:#6b7280;">Drag buildings to generate…</span>';
+  el('plant-inventory').innerHTML=html;
+}
+
+function pct(v,t){return(Math.min(100,v/t*100)).toFixed(1)+'%';}
+function el(id){return document.getElementById(id);}
+
+// ═══════════════════════════════════════════════════════
+// INTERACTION – mouse
+// ═══════════════════════════════════════════════════════
+let debounceTimer=null;
+
+function onMouseDown(e) {
+  // Middle-mouse starts a pan
+  if (e.button===1) {
+    e.preventDefault();
+    middlePan = { startX:e.offsetX, startY:e.offsetY, startPanX:panX, startPanY:panY };
+    canvas.style.cursor = 'move';
+    return;
+  }
+  if (e.button!==0) return;
+  const {x,y}=toVirtual(e.offsetX,e.offsetY);
+
+  // Resize handle check first (only on selected building)
+  if (selectedId) {
+    const sel=buildings.find(b=>b.id===selectedId);
+    if (sel) {
+      const handle=hitResizeHandle(x,y,sel);
+      if (handle) {
+        resizing={building:sel,handle,startX:x,startY:y,origWidth:sel.width,origHeight:sel.height};
+        canvas.style.cursor=RESIZE_CURSORS[handle.dir]||'pointer';
+        return;
+      }
+    }
+  }
+
+  // Drag check
+  const hit=hitBuilding(x,y);
+  if (hit) {
+    dragging={building:hit,offsetX:x-hit.x,offsetY:y-hit.y};
+    selectedId=hit.id; canvas.style.cursor='grabbing';
+    updateBuildingList(); invalidate();
+  } else {
+    selectedId=null; updateBuildingList(); invalidate();
+  }
+}
+
+function onMouseMove(e) {
+  // Middle-mouse pan
+  if (middlePan) {
+    panX = middlePan.startPanX + (e.offsetX - middlePan.startX);
+    panY = middlePan.startPanY + (e.offsetY - middlePan.startY);
+    offX = baseOffX + panX;
+    offY = baseOffY + panY;
+    invalidate(); return;
+  }
+
+  const {x,y}=toVirtual(e.offsetX,e.offsetY);
+
+  if (resizing) {
+    const {building:b,handle,startX,startY,origWidth,origHeight}=resizing;
+    const dx=x-startX, dy=y-startY;
+    if (b.shape==='circle') {
+      b.width=b.height=Math.max(30,Math.hypot(x-b.x,y-b.y))*2;
+    } else {
+      const dir=handle.dir;
+      let nw=origWidth, nh=origHeight;
+      if (dir.includes('e')) nw=Math.max(40,origWidth+dx*2);
+      if (dir.includes('w')) nw=Math.max(40,origWidth-dx*2);
+      if (dir.includes('s')) nh=Math.max(30,origHeight+dy*2);
+      if (dir.includes('n')) nh=Math.max(30,origHeight-dy*2);
+      b.width=nw; b.height=nh;
+    }
+    layoutCache=generateLayout();
+    clearTimeout(debounceTimer);
+    debounceTimer=setTimeout(()=>{vegetationCache=generateVegetation(layoutCache);invalidate();},350);
+    invalidate(); return;
+  }
+
+  if (dragging) {
+    dragging.building.x=x-dragging.offsetX;
+    dragging.building.y=y-dragging.offsetY;
+    layoutCache=generateLayout();
+    clearTimeout(debounceTimer);
+    debounceTimer=setTimeout(()=>{vegetationCache=generateVegetation(layoutCache);invalidate();},350);
+    invalidate();
+    showTooltip(e.offsetX+14,e.offsetY-10,dragging.building); return;
+  }
+
+  // Cursor + tooltip while idle
+  if (selectedId) {
+    const sel=buildings.find(b=>b.id===selectedId);
+    const handle=sel&&hitResizeHandle(x,y,sel);
+    if (handle) { canvas.style.cursor=RESIZE_CURSORS[handle.dir]||'pointer'; hideTooltip(); return; }
+  }
+  const hit=hitBuilding(x,y);
+  canvas.style.cursor=hit?'grab':'default';
+  if (hit) showTooltip(e.offsetX+14,e.offsetY-10,hit); else hideTooltip();
+}
+
+function onMouseUp(e) {
+  if (middlePan && e && e.button===1) {
+    middlePan = null; canvas.style.cursor='default'; return;
+  }
+  if (resizing) {
+    resizing=null;
+    vegetationCache=generateVegetation(layoutCache||generateLayout());
+    invalidate(); canvas.style.cursor='default'; return;
+  }
+  if (dragging) {
+    dragging=null; canvas.style.cursor='default';
+    vegetationCache=generateVegetation(layoutCache||generateLayout());
+    invalidate();
+  }
+}
+
+function onContextMenu(e) {
+  e.preventDefault();
+  const {x,y}=toVirtual(e.offsetX,e.offsetY);
+  const hit=hitBuilding(x,y);
+  if (hit) {
+    const orig=BUILDING_DEFS.find(d=>d.id===hit.id);
+    if (orig){hit.x=orig.x;hit.y=orig.y;hit.width=orig.width;hit.height=orig.height;}
+    layoutCache=generateLayout(); vegetationCache=generateVegetation(layoutCache); invalidate();
+  }
+}
+
+function showTooltip(cx,cy,b) {
+  el('tt-name').textContent=b.name;
+  el('tt-desc').textContent=b.desc||'';
+  el('tt-size').textContent=`${Math.round(b.width)} × ${Math.round(b.height)} ft`;
+  const tt=document.getElementById('tooltip');
+  tt.style.display='block'; tt.style.left=cx+'px'; tt.style.top=cy+'px';
+}
+function hideTooltip(){document.getElementById('tooltip').style.display='none';}
+
+canvas.addEventListener('mousedown',   onMouseDown);
+canvas.addEventListener('mousemove',   onMouseMove);
+canvas.addEventListener('mouseup',     onMouseUp);
+canvas.addEventListener('mouseleave',  ()=>{ middlePan=null; onMouseUp({button:-1}); hideTooltip(); });
+canvas.addEventListener('contextmenu', onContextMenu);
+
+// ── Scroll-wheel zoom (centered on cursor) ─────────────────────
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const factor  = e.deltaY < 0 ? 1.13 : 1/1.13;
+  const newZoom = Math.max(0.25, Math.min(8, userZoom * factor));
+  // Virtual point under the cursor — keep it stationary
+  const vx = (e.offsetX - offX) / scale;
+  const vy = (e.offsetY - offY) / scale;
+  userZoom = newZoom;
+  scale    = baseScale * userZoom;
+  offX     = e.offsetX - vx * scale;
+  offY     = e.offsetY - vy * scale;
+  panX     = offX - baseOffX;
+  panY     = offY - baseOffY;
+  invalidate();
+}, { passive: false });
+
+// ═══════════════════════════════════════════════════════
+// PLANT INVENTORY CLICK — highlight on canvas
+// ═══════════════════════════════════════════════════════
+el('plant-inventory').addEventListener('click', e => {
+  const item=e.target.closest('[data-typeid]');
+  const newType=item?item.dataset.typeid:null;
+  highlightedPlantType=(highlightedPlantType===newType)?null:newType;
+  // Update active class (the HTML will be fully rebuilt on next stats update;
+  // update immediately for responsiveness)
+  document.querySelectorAll('#plant-inventory [data-typeid]').forEach(el => {
+    el.classList.toggle('active', el.dataset.typeid===highlightedPlantType);
+  });
+  invalidate();
+});
+
+// ═══════════════════════════════════════════════════════
+// BUILDING LIST SIDEBAR
+// ═══════════════════════════════════════════════════════
+function updateBuildingList() {
+  const list=el('building-list');
+  list.innerHTML='';
+  for (const b of buildings) {
+    const div=document.createElement('div');
+    div.className='bld-item'+(b.id===selectedId?' selected':'');
+    div.innerHTML=`<div class="bld-dot" style="background:${b.color}"></div><span>${b.name}</span>`;
+    div.addEventListener('click',()=>{selectedId=b.id;updateBuildingList();invalidate();});
+    list.appendChild(div);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// TOOLBAR
+// ═══════════════════════════════════════════════════════
+el('btn-resetview').addEventListener('click', resetView);
+
+el('btn-reset').addEventListener('click',()=>{
+  buildings=BUILDING_DEFS.map(b=>({...b}));
+  layoutCache=generateLayout(); vegetationCache=generateVegetation(layoutCache);
+  selectedId=null; updateBuildingList(); invalidate();
+});
+el('btn-regen').addEventListener('click',()=>{
+  vegSeed=Math.random()*99999;
+  vegetationCache=generateVegetation(layoutCache||generateLayout()); invalidate();
+});
+el('btn-export').addEventListener('click',()=>{
+  const link=document.createElement('a');
+  link.download='seattle-center-redesign.png'; link.href=canvas.toDataURL('image/png'); link.click();
+});
+
+// ═══════════════════════════════════════════════════════
+// SETTINGS SLIDERS + CHECKBOXES
+// ═══════════════════════════════════════════════════════
+function bindSlider(id,valId,cfgKey,fmt,onchange) {
+  const sl=el(id),ve=el(valId);
+  sl.addEventListener('input',()=>{cfg[cfgKey]=parseFloat(sl.value);ve.textContent=fmt(sl.value);onchange();});
+}
+
+bindSlider('sl-density',  'sv-density',  'density',    v=>parseFloat(v).toFixed(2),                    ()=>{vegetationCache=generateVegetation(layoutCache||generateLayout());invalidate();});
+bindSlider('sl-treesize', 'sv-treesize', 'treeSize',   v=>parseFloat(v).toFixed(1)+'×',                ()=>invalidate());
+bindSlider('sl-spacing',  'sv-spacing',  'spacing',    v=>v+' ft',                                     ()=>{vegetationCache=generateVegetation(layoutCache||generateLayout());invalidate();});
+bindSlider('sl-pathw',    'sv-pathw',    'pathWidth',  v=>v+' ft',                                     ()=>{vegetationCache=generateVegetation(layoutCache||generateLayout());invalidate();});
+bindSlider('sl-loops',    'sv-loops',    'extraLinks', v=>v,                                           ()=>{layoutCache=generateLayout();vegetationCache=generateVegetation(layoutCache);invalidate();});
+
+function bindCheck(id,setter){const c=el(id);c.addEventListener('change',()=>{setter(c.checked);invalidate();});}
+bindCheck('chk-grid',      v=>showGrid=v);
+bindCheck('chk-labels',    v=>showLabels=v);
+bindCheck('chk-shadows',   v=>showShadows=v);
+bindCheck('chk-plazas',    v=>showPlazas=v);
+bindCheck('chk-perimeter', v=>showPerimeter=v);
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+new ResizeObserver(resizeCanvas).observe(container);
+resizeCanvas();
+layoutCache=generateLayout();
+vegetationCache=generateVegetation(layoutCache);
+updateBuildingList();
+invalidate();
+</script>
+</body>
+</html>
